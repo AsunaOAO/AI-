@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>線上求籤系統</title>
+  <style>
+    :root {
+      --primary-color: #c0392b;
+      --bg-color: #f5efe6;
+      --text-color: #333;
+    }
+    body {
+      font-family: "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+      text-align: center;
+      background: var(--bg-color);
+      color: var(--text-color);
+      padding: 20px;
+      max-width: 600px;
+      margin: 0 auto;
+    }
+    h1 {
+      color: var(--primary-color);
+      border-bottom: 2px solid var(--primary-color);
+      padding-bottom: 10px;
+    }
+    button {
+      font-size: 18px;
+      padding: 12px 24px;
+      background: var(--primary-color);
+      color: white;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+      transition: background 0.3s;
+      margin: 10px;
+    }
+    button:hover {
+      background: #a93226;
+    }
+    button:disabled {
+      background: #7f8c8d;
+      cursor: not-allowed;
+    }
+    .status-box {
+      margin: 20px 0;
+      font-size: 20px;
+      font-weight: bold;
+      color: #d35400;
+      min-height: 30px;
+    }
+    .result-card {
+      background: white;
+      border: 2px solid #e67e22;
+      border-radius: 10px;
+      padding: 20px;
+      margin-top: 20px;
+      display: none;
+      text-align: left;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.05);
+    }
+    .result-card h2 {
+      text-align: center;
+      color: var(--primary-color);
+      margin-top: 0;
+    }
+    .category-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 15px;
+      background: #fdfae6;
+      padding: 10px;
+      border-radius: 5px;
+    }
+    .history-section {
+      margin-top: 40px;
+      text-align: left;
+      background: #fff;
+      padding: 15px;
+      border-radius: 8px;
+    }
+    .history-list {
+      list-style-type: none;
+      padding: 0;
+    }
+    .history-list li {
+      border-bottom: 1px dashed #ccc;
+      padding: 8px 0;
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>🧧 線上求籤系統</h1>
+  <p>誠心默念您的問題，然後點擊下方按鈕抽籤。</p>
+  
+  <button id="drawBtn" onclick="startDrawProcess()">誠心求籤</button>
+  
+  <div class="status-box" id="statusMessage"></div>
+
+  <div class="result-card" id="resultCard">
+    <h2 id="lotTitle">第 X 籤 (大吉)</h2>
+    <p><strong>📜 籤詩原文：</strong><br><span id="lotPoem"></span></p>
+    <p><strong>💡 白話解讀：</strong><br><span id="lotTranslation"></span></p>
+    
+    <div class="category-grid">
+      <div><strong>❤️ 感情：</strong><span id="catLove"></span></div>
+      <div><strong>💼 事業：</strong><span id="catCareer"></span></div>
+      <div><strong>💰 財運：</strong><span id="catWealth"></span></div>
+      <div><strong>🏥 健康：</strong><span id="catHealth"></span></div>
+    </div>
+  </div>
+
+  <div class="history-section">
+    <h3>📜 個人歷史紀錄</h3>
+    <button onclick="clearHistory()" style="font-size: 14px; padding: 5px 10px; background: #7f8c8d;">清除紀錄</button>
+    <ul class="history-list" id="historyList"></ul>
+  </div>
+
+  <script>
+    // 擴充籤詩資料庫 (包含分類解讀)
+    const lotDatabase = [
+      {
+        id: 1, level: "大吉",
+        poem: "雲開見月明，所求皆如意。\n長江風浪息，百寶滿載歸。",
+        translation: "困境已經過去，光明即將到來，你所祈求的事情都會順利發展。",
+        love: "佳偶天成，感情升溫。", career: "步步高升，有貴人相助。",
+        wealth: "正財偏財皆旺。", health: "平安無事，久病漸癒。"
+      },
+      {
+        id: 2, level: "中吉",
+        poem: "穩中求進展，時機尚未全。\n耐心等候處，花開正逢春。",
+        translation: "目前需要保持平穩，不要急躁，等待最好的時機到來自然會成功。",
+        love: "順其自然，勿強求。", career: "穩定發展，宜守不宜攻。",
+        wealth: "收支平衡，小有積蓄。", health: "注意日常保養。"
+      },
+      {
+        id: 3, level: "凶",
+        poem: "狂風大雨至，行舟恐有危。\n退步保平安，切勿向前行。",
+        translation: "目前運勢較差，充滿變數與危機，建議暫緩計畫，保守應對。",
+        love: "多有口角，需多包容。", career: "易遇阻礙，切勿衝動投資。",
+        wealth: "慎防破財，勿貪心。", health: "注意意外與舊疾復發。"
+      }
+    ];
+
+    // 初始化載入歷史紀錄
+    window.onload = function() {
+      renderHistory();
+    };
+
+    function startDrawProcess() {
+      const btn = document.getElementById("drawBtn");
+      const status = document.getElementById("statusMessage");
+      const card = document.getElementById("resultCard");
+      
+      btn.disabled = true;
+      card.style.display = "none";
+      
+      // 1. 模擬搖籤
+      status.innerText = "🙏 搖籤中，請誠心默念...";
+      
+      setTimeout(() => {
+        // 隨機抽出一支籤
+        const randomLot = lotDatabase[Math.floor(Math.random() * lotDatabase.length)];
+        status.innerText = `🥢 抽出「第 ${randomLot.id} 籤」，準備擲筊請示神明...`;
+        
+        // 2. 模擬擲筊
+        setTimeout(() => {
+          throwBei(randomLot, btn, status);
+        }, 1500);
+        
+      }, 1500);
+    }
+
+    function throwBei(lot, btn, status) {
+      // 擲筊邏輯：50%聖筊，25%笑筊，25%陰筊
+      const rand = Math.random();
+      let beiResult = "";
+      
+      if (rand < 0.5) beiResult = "聖筊";
+      else if (rand < 0.75) beiResult = "笑筊";
+      else beiResult = "陰筊";
+
+      if (beiResult === "聖筊") {
+        status.innerText = `✨ 擲出「${beiResult}」！神明允賜此籤。`;
+        displayLotResult(lot);
+        saveHistory(lot);
+      } else {
+        status.innerText = `❌ 擲出「${beiResult}」，神明未允，請重新求籤。`;
+      }
+      
+      btn.disabled = false;
+    }
+
+    function displayLotResult(lot) {
+      document.getElementById("lotTitle").innerText = `第 ${lot.id} 籤 (${lot.level})`;
+      document.getElementById("lotPoem").innerText = lot.poem;
+      document.getElementById("lotTranslation").innerText = lot.translation;
+      document.getElementById("catLove").innerText = lot.love;
+      document.getElementById("catCareer").innerText = lot.career;
+      document.getElementById("catWealth").innerText = lot.wealth;
+      document.getElementById("catHealth").innerText = lot.health;
+      
+      document.getElementById("resultCard").style.display = "block";
+    }
+
+    function saveHistory(lot) {
+      let history = JSON.parse(localStorage.getItem("lotHistory")) || [];
+      const date = new Date().toLocaleString('zh-TW');
+      history.unshift({ date: date, lotLevel: lot.level, lotId: lot.id }); // 加到陣列最前面
+      
+      // 最多保留 10 筆紀錄
+      if(history.length > 10) history.pop();
+      
+      localStorage.setItem("lotHistory", JSON.stringify(history));
+      renderHistory();
+    }
+
+    function renderHistory() {
+      const history = JSON.parse(localStorage.getItem("lotHistory")) || [];
+      const list = document.getElementById("historyList");
+      list.innerHTML = "";
+      
+      if (history.length === 0) {
+        list.innerHTML = "<li>尚無抽籤紀錄</li>";
+        return;
+      }
+      
+      history.forEach(item => {
+        const li = document.createElement("li");
+        li.innerText = `[${item.date}] 抽中 第 ${item.lotId} 籤 (${item.lotLevel})`;
+        list.appendChild(li);
+      });
+    }
+
+    function clearHistory() {
+      if(confirm("確定要清除所有歷史紀錄嗎？")) {
+        localStorage.removeItem("lotHistory");
+        renderHistory();
+      }
+    }
+  </script>
+</body>
+</html>
